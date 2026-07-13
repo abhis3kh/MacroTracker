@@ -1,5 +1,5 @@
 import { v4 as uuidv4 } from "uuid";
-import type { DayLog, LogEntry } from "../../types";
+import type { DayLog, LogEntry, MealType } from "../../types";
 import type { LogRepository } from "../interfaces";
 import { dataPath, readJsonFile, writeJsonFile } from "./client";
 
@@ -73,5 +73,16 @@ export class JsonLogRepository implements LogRepository {
     const entries = logs[date] ?? [];
     logs[date] = entries.filter((e) => e.id !== entryId);
     await this.writeUserLogs(userId, logs);
+  }
+
+  async clearMeal(userId: string, date: string, meal: MealType): Promise<number> {
+    const logs = await this.readUserLogs(userId);
+    const entries = logs[date] ?? [];
+    const remainingEntries = entries.filter((entry) => entry.meal !== meal);
+    const clearedCount = entries.length - remainingEntries.length;
+
+    logs[date] = remainingEntries;
+    await this.writeUserLogs(userId, logs);
+    return clearedCount;
   }
 }

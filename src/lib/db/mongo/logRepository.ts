@@ -1,5 +1,5 @@
 import { v4 as uuidv4 } from "uuid";
-import type { DayLog, LogEntry } from "../../types";
+import type { DayLog, LogEntry, MealType } from "../../types";
 import type { LogRepository } from "../interfaces";
 import { getMongoDb, initMongo } from "./client";
 
@@ -80,5 +80,16 @@ export class MongoLogRepository implements LogRepository {
     );
 
     if (result.matchedCount === 0) throw new Error("Entry not found");
+  }
+
+  async clearMeal(userId: string, date: string, meal: MealType): Promise<number> {
+    const col = await this.collection();
+    const previous = await col.findOneAndUpdate(
+      { userId, date },
+      { $pull: { entries: { meal } } },
+      { returnDocument: "before" },
+    );
+
+    return previous?.entries.filter((entry) => entry.meal === meal).length ?? 0;
   }
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { Food, LogEntry, MealType, MacroProgress } from "@/lib/types";
 import { MEALS } from "@/lib/types";
 import { calcFoodMacros, formatMacro } from "@/lib/macros";
@@ -25,6 +25,7 @@ export function AddFoodModal({
   onSaved,
 }: AddFoodModalProps) {
   const [foodId, setFoodId] = useState("");
+  const [foodSearch, setFoodSearch] = useState("");
   const [quantity, setQuantity] = useState("");
   const [selectedMeal, setSelectedMeal] = useState<MealType>(meal);
   const [error, setError] = useState("");
@@ -34,15 +35,29 @@ export function AddFoodModal({
   useEffect(() => {
     if (!open) return;
     setFoodId(editEntry?.foodId ?? "");
+    setFoodSearch("");
     setQuantity(editEntry ? String(editEntry.quantity) : "");
     setSelectedMeal(editEntry?.meal ?? meal);
     setError("");
     setLoading(false);
   }, [open, meal, editEntry]);
 
+  const selectedFood = foods.find((f) => f.id === foodId);
+  const filteredFoods = useMemo(() => {
+    const search = foodSearch.trim().toLowerCase();
+
+    return [...foods]
+      .sort((a, b) => a.name.localeCompare(b.name))
+      .filter(
+        (food) =>
+          !search ||
+          food.name.toLowerCase().includes(search) ||
+          food.servingSize.label.toLowerCase().includes(search),
+      );
+  }, [foods, foodSearch]);
+
   if (!open) return null;
 
-  const selectedFood = foods.find((f) => f.id === foodId);
   const preview =
     selectedFood && quantity
       ? calcFoodMacros(selectedFood, Number(quantity))
@@ -112,21 +127,45 @@ export function AddFoodModal({
 
           <div>
             <label className="mb-1.5 block text-sm text-muted">Food</label>
-            <select
-              value={foodId}
-              onChange={(e) => setFoodId(e.target.value)}
-              required
+            <input
+              type="search"
+              value={foodSearch}
+              onChange={(e) => setFoodSearch(e.target.value)}
+              placeholder="Search foods..."
+              aria-label="Search foods"
               className="w-full rounded-xl border border-border bg-background px-4 py-3 outline-none focus:border-accent"
-            >
-              <option value="">Select food...</option>
-              {[...foods]
-                .sort((a, b) => a.name.localeCompare(b.name))
-                .map((f) => (
-                  <option key={f.id} value={f.id}>
-                    {f.name} ({f.servingSize.label})
-                  </option>
-                ))}
-            </select>
+            />
+            <div className="mt-2 max-h-48 overflow-y-auto rounded-xl border border-border bg-background">
+              {filteredFoods.length === 0 ? (
+                <p className="px-4 py-3 text-sm text-muted">No foods match your search</p>
+              ) : (
+                <ul className="divide-y divide-border" aria-label="Foods">
+                  {filteredFoods.map((food) => {
+                    const selected = food.id === foodId;
+
+                    return (
+                      <li key={food.id}>
+                        <button
+                          type="button"
+                          onClick={() => setFoodId(food.id)}
+                          aria-pressed={selected}
+                          className={`flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition ${
+                            selected
+                              ? "bg-accent/10 text-accent"
+                              : "hover:bg-card-hover"
+                          }`}
+                        >
+                          <span className="min-w-0 truncate font-medium">{food.name}</span>
+                          <span className="shrink-0 text-xs text-muted">
+                            {food.servingSize.label}
+                          </span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
           </div>
 
           <div>
