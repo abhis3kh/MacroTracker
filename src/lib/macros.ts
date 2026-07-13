@@ -6,23 +6,25 @@ import {
   type MacroProgress,
   type MacroValues,
   type UserGoals,
-} from "./types";
+} from './types';
 
 export const MACRO_KEYS: MacroKey[] = [
-  "protein",
-  "fat",
-  "carb",
-  "calories",
-  "fiber",
-  "water",
+  'protein',
+  'fat',
+  'carb',
+  'calories',
+  'fiber',
+  'water',
 ];
 
-export function calcCaloriesFromMacros(macros: Pick<MacroValues, "protein" | "fat" | "carb">): number {
+export function calcCaloriesFromMacros(
+  macros: Pick<MacroValues, 'protein' | 'fat' | 'carb'>,
+): number {
   return Math.round(macros.protein * 4 + macros.carb * 4 + macros.fat * 9);
 }
 
 export function getQuantityMultiplier(food: Food, quantity: number): number {
-  if (food.servingSize.unit === "serving") {
+  if (food.servingSize.unit === 'serving') {
     return quantity;
   }
   return quantity / food.servingSize.amount;
@@ -67,19 +69,23 @@ export function emptyMacros(): MacroValues {
   return { protein: 0, fat: 0, carb: 0, calories: 0, fiber: 0, water: 0 };
 }
 
-export function calcProgress(totals: MacroValues, goals: UserGoals): MacroProgress {
+export function calcProgress(
+  totals: MacroValues,
+  goals: UserGoals,
+): MacroProgress {
   const remaining = {} as MacroValues;
   const percent = {} as MacroValues;
-  const status = {} as MacroProgress["status"];
+  const status = {} as MacroProgress['status'];
 
   for (const key of MACRO_KEYS) {
     const goal = goals[key];
     const total = totals[key];
     remaining[key] = roundMacro(goal - total);
-    percent[key] = goal > 0 ? Math.min(150, Math.round((total / goal) * 100)) : 0;
-    if (total < goal) status[key] = "under";
-    else if (total === goal) status[key] = "met";
-    else status[key] = "over";
+    percent[key] =
+      goal > 0 ? Math.min(150, Math.round((total / goal) * 100)) : 0;
+    if (total < goal) status[key] = 'under';
+    else if (total === goal) status[key] = 'met';
+    else status[key] = 'over';
   }
 
   return { ...totals, goals, remaining, percent, status };
@@ -114,15 +120,24 @@ export function formatMacro(value: number): string {
   return String(roundMacro(value));
 }
 
+// export function formatDateKey(date: Date): string {
+//   const year = date.getFullYear();
+//   const month = String(date.getMonth() + 1).padStart(2, "0");
+//   const day = String(date.getDate()).padStart(2, "0");
+//   return `${year}-${month}-${day}`;
+// }
+
 export function formatDateKey(date: Date): string {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(date);
 }
 
 export function parseDateKey(key: string): Date {
-  const [year, month, day] = key.split("-").map(Number);
+  const [year, month, day] = key.split('-').map(Number);
   return new Date(year, month - 1, day);
 }
 
@@ -169,11 +184,19 @@ export function getMonthDates(date: Date): string[] {
   return dates;
 }
 
+// export function isWithinLast7Days(dateKey: string): boolean {
+//   const today = new Date();
+//   today.setHours(0, 0, 0, 0);
+//   const target = parseDateKey(dateKey);
+//   target.setHours(0, 0, 0, 0);
+//   const diff = (today.getTime() - target.getTime()) / (1000 * 60 * 60 * 24);
+//   return diff >= 0 && diff <= 6;
+// }
 export function isWithinLast7Days(dateKey: string): boolean {
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
+  const today = parseDateKey(formatDateKey(new Date()));
   const target = parseDateKey(dateKey);
-  target.setHours(0, 0, 0, 0);
+
   const diff = (today.getTime() - target.getTime()) / (1000 * 60 * 60 * 24);
+
   return diff >= 0 && diff <= 6;
 }
