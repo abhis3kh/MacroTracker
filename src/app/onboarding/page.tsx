@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import type { UserGoals } from "@/lib/types";
+import { GoalWizard } from "@/components/GoalWizard";
+import type { UserGoals, UserProfile } from "@/lib/types";
 import { MACRO_LABELS } from "@/lib/types";
 import { MACRO_KEYS } from "@/lib/macros";
 
@@ -18,9 +19,23 @@ export default function OnboardingPage() {
   const [name, setName] = useState("");
   const [weightKg, setWeightKg] = useState("");
   const [heightCm, setHeightCm] = useState("");
+  const [age, setAge] = useState("");
+  const [biologicalSex, setBiologicalSex] = useState<UserProfile["biologicalSex"]>();
+  const [activityLevel, setActivityLevel] = useState<UserProfile["activityLevel"]>();
+  const [goalIntent, setGoalIntent] = useState<UserProfile["goalIntent"]>();
   const [goals, setGoals] = useState<UserGoals>(emptyGoals);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+
+  const profile: UserProfile = {
+    name: name.trim(),
+    weightKg: weightKg ? Number(weightKg) : undefined,
+    heightCm: heightCm ? Number(heightCm) : undefined,
+    age: age ? Number(age) : undefined,
+    biologicalSex,
+    activityLevel,
+    goalIntent,
+  };
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -31,11 +46,7 @@ export default function OnboardingPage() {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        profile: {
-          name: name.trim(),
-          weightKg: weightKg ? Number(weightKg) : undefined,
-          heightCm: heightCm ? Number(heightCm) : undefined,
-        },
+        profile,
         goals,
       }),
     });
@@ -103,6 +114,18 @@ export default function OnboardingPage() {
 
         <section className="rounded-2xl border border-border bg-card p-4">
           <h2 className="mb-4 font-semibold">Daily goals</h2>
+          <GoalWizard
+            profile={profile}
+            onApply={(nextProfile, recommendedGoals) => {
+              setWeightKg(nextProfile.weightKg ? String(nextProfile.weightKg) : "");
+              setHeightCm(nextProfile.heightCm ? String(nextProfile.heightCm) : "");
+              setAge(nextProfile.age ? String(nextProfile.age) : "");
+              setBiologicalSex(nextProfile.biologicalSex);
+              setActivityLevel(nextProfile.activityLevel);
+              setGoalIntent(nextProfile.goalIntent);
+              setGoals(recommendedGoals);
+            }}
+          />
           <div className="grid grid-cols-2 gap-3">
             {MACRO_KEYS.map((key) => (
               <div key={key}>

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { GoalWizard } from "@/components/GoalWizard";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import type { SessionUser, UserGoals } from "@/lib/types";
 import { MACRO_LABELS } from "@/lib/types";
@@ -132,11 +133,53 @@ export default function SettingsPage() {
               }
               className="rounded-xl border border-border bg-background px-4 py-3 outline-none focus:border-accent"
             />
+            <input
+              type="number"
+              min="14"
+              max="100"
+              placeholder="Age"
+              value={user.profile.age ?? ""}
+              onChange={(e) =>
+                setUser({
+                  ...user,
+                  profile: {
+                    ...user.profile,
+                    age: e.target.value ? Number(e.target.value) : undefined,
+                  },
+                })
+              }
+              className="rounded-xl border border-border bg-background px-4 py-3 outline-none focus:border-accent"
+            />
+            <select
+              value={user.profile.biologicalSex ?? ""}
+              onChange={(e) =>
+                setUser({
+                  ...user,
+                  profile: {
+                    ...user.profile,
+                    biologicalSex: e.target.value === "" ? undefined : e.target.value as "female" | "male",
+                  },
+                })
+              }
+              className="rounded-xl border border-border bg-background px-4 py-3 outline-none focus:border-accent"
+            >
+              <option value="">Sex for TDEE estimate</option>
+              <option value="female">Female</option>
+              <option value="male">Male</option>
+            </select>
           </div>
         </section>
 
         <section className="rounded-2xl border border-border bg-card p-4">
           <h2 className="mb-3 font-semibold">Daily goals</h2>
+          <GoalWizard
+            profile={user.profile}
+            onApply={(profile, recommendedGoals) => {
+              setUser({ ...user, profile });
+              setGoals(recommendedGoals);
+              setMessage("Recommended goals applied. Save changes to keep them.");
+            }}
+          />
           <div className="grid grid-cols-2 gap-3">
             {MACRO_KEYS.map((key) => (
               <div key={key}>

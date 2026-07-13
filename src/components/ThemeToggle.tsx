@@ -19,10 +19,10 @@ export function ThemeToggle({ compact = false }: { compact?: boolean }) {
               aria-label={`Theme: ${t.label}`}
               aria-pressed={active}
               onClick={() => setTheme(t.id)}
-              className={`h-8 w-8 rounded-full border-2 transition ${
+              className={`h-8 w-8 rounded-full border-2 transition-all duration-200 ${
                 active
-                  ? "border-accent ring-2 ring-accent/30"
-                  : "border-border opacity-80 hover:opacity-100"
+                  ? "scale-105 border-accent ring-2 ring-accent/30"
+                  : "border-border opacity-80 hover:scale-105 hover:opacity-100"
               }`}
               style={{ background: t.swatch }}
             />
@@ -42,9 +42,9 @@ export function ThemeToggle({ compact = false }: { compact?: boolean }) {
             type="button"
             aria-pressed={active}
             onClick={() => setTheme(t.id)}
-            className={`flex items-center gap-2 rounded-xl border px-3 py-3 text-left text-sm font-medium transition ${
+            className={`flex items-center gap-2 rounded-xl border px-3 py-3 text-left text-sm font-medium transition-all duration-200 ${
               active
-                ? "border-accent bg-accent/10 text-accent"
+                ? "scale-[1.02] border-accent bg-accent/10 text-accent shadow-sm"
                 : "border-border bg-background text-foreground hover:bg-card-hover"
             }`}
           >

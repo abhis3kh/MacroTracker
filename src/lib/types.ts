@@ -1,6 +1,9 @@
 export type MealType = "breakfast" | "lunch" | "dinner" | "snacks";
 export type FoodUnit = "serving" | "g";
 export type MacroKey = "protein" | "fat" | "carb" | "calories" | "fiber" | "water";
+export type BiologicalSex = "female" | "male";
+export type ActivityLevel = "sedentary" | "light" | "moderate" | "active" | "very_active";
+export type GoalIntent = "maintain" | "lose" | "gain";
 
 export const MEALS: { id: MealType; label: string }[] = [
   { id: "breakfast", label: "Breakfast" },
@@ -50,6 +53,10 @@ export interface UserProfile {
   name: string;
   weightKg?: number;
   heightCm?: number;
+  age?: number;
+  biologicalSex?: BiologicalSex;
+  activityLevel?: ActivityLevel;
+  goalIntent?: GoalIntent;
 }
 
 export interface User {
@@ -62,12 +69,26 @@ export interface User {
   createdAt: string;
 }
 
-export interface LogEntry {
+export interface FoodLogEntry {
   id: string;
   foodId: string;
   quantity: number;
   meal: MealType;
   createdAt: string;
+  kind?: "food";
+}
+
+export interface HydrationLogEntry {
+  id: string;
+  waterMl: number;
+  createdAt: string;
+  kind: "hydration";
+}
+
+export type LogEntry = FoodLogEntry | HydrationLogEntry;
+
+export function isHydrationEntry(entry: LogEntry): entry is HydrationLogEntry {
+  return entry.kind === "hydration";
 }
 
 export interface DayLog {

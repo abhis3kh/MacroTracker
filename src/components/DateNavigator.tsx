@@ -5,15 +5,17 @@ import { addDays, formatDateKey, parseDateKey } from "@/lib/macros";
 interface DateNavigatorProps {
   date: string;
   onChange: (date: string) => void;
+  maxDaysBack?: number | null;
 }
 
-export function DateNavigator({ date, onChange }: DateNavigatorProps) {
+export function DateNavigator({ date, onChange, maxDaysBack }: DateNavigatorProps) {
   const today = formatDateKey(new Date());
   const current = parseDateKey(date);
   const todayDate = parseDateKey(today);
   const daysBack = Math.round((todayDate.getTime() - current.getTime()) / (86400000));
   const canGoForward = date < today;
-  const canGoBack = daysBack < 6;
+  const backLimit = maxDaysBack === undefined ? 6 : maxDaysBack;
+  const canGoBack = backLimit === null || daysBack < backLimit;
 
   const label =
     date === today

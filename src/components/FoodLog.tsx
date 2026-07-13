@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import type { Food, LogEntry, MealType, MacroProgress } from "@/lib/types";
+import type { Food, FoodLogEntry, LogEntry, MealType, MacroProgress } from "@/lib/types";
 import { MEALS } from "@/lib/types";
 import { calcFoodMacros, formatMacro } from "@/lib/macros";
 
@@ -11,7 +11,7 @@ interface AddFoodModalProps {
   foods: Food[];
   meal: MealType;
   date: string;
-  editEntry?: LogEntry | null;
+  editEntry?: FoodLogEntry | null;
   onSaved: () => void;
 }
 
@@ -101,7 +101,7 @@ export function AddFoodModal({
 
   return (
     <div className="fixed inset-0 z-[100] flex items-end justify-center bg-black/60 p-4 sm:items-center">
-      <div className="animate-fade-in w-full max-w-md rounded-2xl border border-border bg-card p-5 shadow-xl">
+      <div className="animate-fade-in max-h-[85vh] w-full max-w-md overflow-y-auto rounded-2xl border border-border bg-card p-5 shadow-xl">
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-lg font-semibold">{editEntry ? "Edit entry" : "Add food"}</h2>
           <button type="button" onClick={onClose} className="text-muted hover:text-foreground">
@@ -135,11 +135,15 @@ export function AddFoodModal({
               aria-label="Search foods"
               className="w-full rounded-xl border border-border bg-background px-4 py-3 outline-none focus:border-accent"
             />
-            <div className="mt-2 max-h-48 overflow-y-auto rounded-xl border border-border bg-background">
+            <div className="mt-2 overflow-hidden rounded-xl border border-border bg-background">
+              <p className="border-b border-border px-4 py-2 text-xs text-muted">
+                {filteredFoods.length} {filteredFoods.length === 1 ? "food" : "foods"}
+                {foodSearch && " matching your search"}
+              </p>
               {filteredFoods.length === 0 ? (
                 <p className="px-4 py-3 text-sm text-muted">No foods match your search</p>
               ) : (
-                <ul className="divide-y divide-border" aria-label="Foods">
+                <ul className="max-h-56 divide-y divide-border overflow-y-auto" aria-label="Foods">
                   {filteredFoods.map((food) => {
                     const selected = food.id === foodId;
 
@@ -151,14 +155,25 @@ export function AddFoodModal({
                           aria-pressed={selected}
                           className={`flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition ${
                             selected
-                              ? "bg-accent/10 text-accent"
+                              ? "bg-accent/10"
                               : "hover:bg-card-hover"
                           }`}
                         >
-                          <span className="min-w-0 truncate font-medium">{food.name}</span>
-                          <span className="shrink-0 text-xs text-muted">
-                            {food.servingSize.label}
+                          <span className="min-w-0">
+                            <span className={`block truncate font-medium ${selected ? "text-accent" : ""}`}>
+                              {food.name}
+                            </span>
+                            <span className="block text-xs text-muted">
+                              {formatMacro(food.protein)}g protein · {formatMacro(food.calories)} kcal
+                            </span>
                           </span>
+                          {selected ? (
+                            <span className="shrink-0 rounded-full bg-accent px-2 py-0.5 text-xs font-medium text-on-accent">
+                              Selected
+                            </span>
+                          ) : (
+                            <span className="shrink-0 text-xs text-muted">{food.servingSize.label}</span>
+                          )}
                         </button>
                       </li>
                     );
@@ -212,8 +227,8 @@ interface MealSectionProps {
   entries: LogEntry[];
   foods: Record<string, Food>;
   onAdd: () => void;
-  onEdit: (entry: LogEntry) => void;
-  onDelete: (entryId: string) => void;
+  onEdit: (entry: FoodLogEntry) => void;
+  onDelete: (entry: FoodLogEntry) => void;
 }
 
 export function MealSection({
@@ -225,7 +240,9 @@ export function MealSection({
   onEdit,
   onDelete,
 }: MealSectionProps) {
-  const mealEntries = entries.filter((e) => e.meal === meal);
+  const mealEntries = entries.filter(
+    (entry): entry is FoodLogEntry => entry.kind !== "hydration" && entry.meal === meal,
+  );
 
   return (
     <section className="rounded-2xl border border-border bg-card">
@@ -276,7 +293,7 @@ export function MealSection({
                 </button>
                 <button
                   type="button"
-                  onClick={() => onDelete(entry.id)}
+                  onClick={() => onDelete(entry)}
                   className="text-xs text-muted hover:text-danger"
                 >
                   Delete
@@ -318,5 +335,78 @@ export function DaySummary({ progress }: { progress: MacroProgress }) {
         );
       })}
     </div>
+  );
+}
+
+interface HydrationQuickLogProps {
+  current: number;
+  goal: number;
+  loading: boolean;
+  error?: string;
+  onAdd: (waterMl: number) => Promise<boolean>;
+  onRemove: (waterMl: number) => Promise<boolean>;
+}
+
+export function HydrationQuickLog({
+  current,
+  goal,
+  loading,
+  error,
+  onAdd,
+  onRemove,
+}: HydrationQuickLogProps) {
+  const percent = goal > 0 ? Math.min(100, (current / goal) * 100) : 0;
+  const remaining = Math.max(0, goal - current);
+
+  return (
+    <section className="rounded-2xl border border-border bg-card p-4">
+      <div className="mb-3 flex items-start justify-between gap-3">
+        <div>
+          <h2 className="font-semibold">Hydration</h2>
+          <p className="text-sm text-muted">
+            {formatMacro(current)} / {formatMacro(goal)} ml
+            {remaining > 0 ? ` · ${formatMacro(remaining)} ml left` : " · Goal reached"}
+          </p>
+        </div>
+        <span
+          className="rounded-full px-2.5 py-1 text-xs font-medium"
+          style={{
+            color: "var(--water)",
+            backgroundColor: "color-mix(in srgb, var(--water) 10%, transparent)",
+          }}
+        >
+          {Math.round(percent)}%
+        </span>
+      </div>
+
+      <div className="mb-4 h-2 overflow-hidden rounded-full bg-border">
+        <div
+          className="h-full rounded-full transition-all duration-500"
+          style={{ width: `${percent}%`, backgroundColor: "var(--water)" }}
+        />
+      </div>
+
+      <div className="grid grid-cols-2 gap-2">
+        <button
+          type="button"
+          disabled={loading}
+          onClick={() => onRemove(250)}
+          className="rounded-xl border border-danger/30 bg-background py-2.5 text-sm font-semibold text-danger transition hover:bg-danger/10 disabled:opacity-50"
+        >
+          −250 ml
+        </button>
+        <button
+          type="button"
+          disabled={loading}
+          onClick={() => onAdd(250)}
+          className="rounded-xl border border-border bg-background py-2.5 text-sm font-semibold transition hover:bg-card-hover disabled:opacity-50"
+          style={{ color: "var(--water)" }}
+        >
+          +250 ml
+        </button>
+      </div>
+
+      {error && <p className="mt-2 text-sm text-danger">{error}</p>}
+    </section>
   );
 }

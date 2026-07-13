@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { ConfirmDialog, SuccessToast } from "@/components/ConfirmDialog";
 import { emptyFoodForm, FoodForm } from "@/components/FoodForm";
 import { calcCaloriesFromMacros } from "@/lib/macros";
 import type { Food, FoodInput } from "@/lib/types";
@@ -14,6 +15,10 @@ export default function FoodsPage() {
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [foodToDelete, setFoodToDelete] = useState<Food | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
+  const [toast, setToast] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -95,18 +100,34 @@ export default function FoodsPage() {
     load();
   }
 
-  async function handleDelete(id: string, name: string) {
-    if (!confirm(`Delete "${name}" from the library?`)) return;
+  function requestDelete(food: Food) {
+    setFoodToDelete(food);
+    setDeleteError("");
+  }
+
+  async function handleDelete() {
+    if (!foodToDelete) return;
+    setDeleting(true);
     setError("");
-    const res = await fetch(`/api/foods?id=${id}`, { method: "DELETE" });
-    if (!res.ok) {
-      const json = await res.json();
-      setError(json.error ?? "Failed to delete");
-      return;
+    setDeleteError("");
+
+    try {
+      const res = await fetch(`/api/foods?id=${foodToDelete.id}`, { method: "DELETE" });
+      if (!res.ok) {
+        const json = await res.json();
+        setDeleteError(json.error ?? "Failed to delete");
+        return;
+      }
+
+      if (selectedId === foodToDelete.id) startNewFood();
+      setFoodToDelete(null);
+      setToast(`"${foodToDelete.name}" deleted from your food library`);
+      await load();
+    } catch {
+      setDeleteError("Failed to delete");
+    } finally {
+      setDeleting(false);
     }
-    if (selectedId === id) startNewFood();
-    setMessage(`"${name}" removed`);
-    load();
   }
 
   return (
@@ -204,13 +225,33 @@ export default function FoodsPage() {
           type="button"
           onClick={() => {
             const food = foods.find((f) => f.id === selectedId);
-            if (food) handleDelete(food.id, food.name);
+            if (food) requestDelete(food);
           }}
           className="mt-4 w-full rounded-xl border border-danger/30 py-3 text-sm text-danger hover:bg-danger/10"
         >
           Delete selected food
         </button>
       )}
+
+      <ConfirmDialog
+        open={Boolean(foodToDelete)}
+        title="Delete this food?"
+        description={
+          foodToDelete
+            ? `Delete "${foodToDelete.name}" from your food library? This cannot be undone.`
+            : ""
+        }
+        loading={deleting}
+        error={deleteError}
+        onCancel={() => {
+          if (deleting) return;
+          setFoodToDelete(null);
+          setDeleteError("");
+        }}
+        onConfirm={handleDelete}
+      />
+
+      {toast && <SuccessToast message={toast} onDismiss={() => setToast(null)} />}
     </main>
   );
 }

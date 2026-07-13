@@ -2,7 +2,8 @@ import type {
   DayLog,
   Food,
   FoodInput,
-  LogEntry,
+  FoodLogEntry,
+  HydrationLogEntry,
   MealType,
   User,
   UserGoals,
@@ -32,13 +33,19 @@ export interface FoodRepository {
 export interface LogRepository {
   getDayLog(userId: string, date: string): Promise<DayLog>;
   getLogsInRange(userId: string, startDate: string, endDate: string): Promise<DayLog[]>;
-  addEntry(userId: string, date: string, entry: Omit<LogEntry, "id" | "createdAt">): Promise<LogEntry>;
+  addEntry(
+    userId: string,
+    date: string,
+    entry: Omit<FoodLogEntry, "id" | "createdAt">,
+  ): Promise<FoodLogEntry>;
+  addHydration(userId: string, date: string, waterMl: number): Promise<HydrationLogEntry>;
+  removeHydration(userId: string, date: string, waterMl: number): Promise<number>;
   updateEntry(
     userId: string,
     date: string,
     entryId: string,
-    updates: Partial<Pick<LogEntry, "foodId" | "quantity" | "meal">>,
-  ): Promise<LogEntry>;
+    updates: Partial<Pick<FoodLogEntry, "foodId" | "quantity" | "meal">>,
+  ): Promise<FoodLogEntry>;
   deleteEntry(userId: string, date: string, entryId: string): Promise<void>;
   clearMeal(userId: string, date: string, meal: MealType): Promise<number>;
 }

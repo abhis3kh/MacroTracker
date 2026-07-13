@@ -25,8 +25,26 @@ const ThemeContext = createContext<ThemeContextValue>({
   setTheme: () => {},
 });
 
-function applyTheme(theme: ThemeId) {
-  document.documentElement.setAttribute("data-theme", theme);
+const TRANSITION_CLASS = "theme-transitioning";
+const TRANSITION_DURATION_MS = 280;
+let transitionTimeout: number | undefined;
+
+function applyTheme(theme: ThemeId, animate = false) {
+  const root = document.documentElement;
+
+  if (animate) {
+    root.classList.add(TRANSITION_CLASS);
+    if (transitionTimeout) window.clearTimeout(transitionTimeout);
+  }
+
+  root.setAttribute("data-theme", theme);
+
+  if (animate) {
+    transitionTimeout = window.setTimeout(() => {
+      root.classList.remove(TRANSITION_CLASS);
+      transitionTimeout = undefined;
+    }, TRANSITION_DURATION_MS);
+  }
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
@@ -42,7 +60,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const setTheme = useCallback((next: ThemeId) => {
     setThemeState(next);
     localStorage.setItem(THEME_STORAGE_KEY, next);
-    applyTheme(next);
+    applyTheme(next, true);
   }, []);
 
   return (

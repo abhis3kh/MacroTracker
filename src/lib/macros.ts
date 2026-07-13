@@ -1,4 +1,12 @@
-import type { Food, LogEntry, MacroKey, MacroProgress, MacroValues, UserGoals } from "./types";
+import {
+  isHydrationEntry,
+  type Food,
+  type LogEntry,
+  type MacroKey,
+  type MacroProgress,
+  type MacroValues,
+  type UserGoals,
+} from "./types";
 
 export const MACRO_KEYS: MacroKey[] = [
   "protein",
@@ -83,6 +91,10 @@ export function calcLogTotals(
 ): MacroValues {
   const macros = entries
     .map((entry) => {
+      if (isHydrationEntry(entry)) {
+        return { ...emptyMacros(), water: entry.waterMl };
+      }
+
       const food = foods[entry.foodId];
       if (!food) return emptyMacros();
       return calcFoodMacros(food, entry.quantity);

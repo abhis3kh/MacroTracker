@@ -1,30 +1,31 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import {
+  AdherenceInsights,
+  type InsightDay,
+  type MacroInsight,
+} from "@/components/AdherenceInsights";
 import { MacroBar, MacroRing } from "@/components/MacroProgress";
 import { DateNavigator } from "@/components/DateNavigator";
 import type { MacroKey, MacroProgress, MacroValues } from "@/lib/types";
 import { MACRO_LABELS } from "@/lib/types";
-import { formatDateKey, formatMacro, parseDateKey } from "@/lib/macros";
+import { formatDateKey, formatMacro, parseDateKey, startOfWeek } from "@/lib/macros";
 
 type Period = "day" | "week" | "month";
-
-interface DayBreakdown {
-  date: string;
-  totals: MacroValues;
-  progress: MacroProgress;
-}
 
 interface DashboardData {
   period: Period;
   date: string;
   totals?: MacroValues;
   progress?: MacroProgress;
-  dailyBreakdown?: DayBreakdown[];
+  dailyBreakdown?: InsightDay[];
   periodTotals?: MacroValues;
   periodGoals?: MacroValues;
   periodProgress?: MacroProgress;
   averageDaily?: MacroValues;
+  daysWithLogs?: number;
+  macroInsights?: MacroInsight[];
   goals: MacroValues;
 }
 
@@ -59,7 +60,10 @@ export default function DashboardPage() {
     period === "day"
       ? "Daily"
       : period === "week"
-        ? "This week"
+        ? `Week of ${startOfWeek(parseDateKey(date)).toLocaleDateString("en-IN", {
+            day: "numeric",
+            month: "short",
+          })}`
         : parseDateKey(date).toLocaleDateString("en-IN", { month: "long", year: "numeric" });
 
   return (
@@ -85,7 +89,7 @@ export default function DashboardPage() {
       </div>
 
       <div className="mb-6">
-        <DateNavigator date={date} onChange={setDate} />
+        <DateNavigator date={date} onChange={setDate} maxDaysBack={null} />
       </div>
 
       {loading || !data ? (
@@ -161,6 +165,13 @@ export default function DashboardPage() {
               })}
             </div>
           </section>
+
+          <AdherenceInsights
+            days={data.dailyBreakdown}
+            daysWithLogs={data.daysWithLogs ?? 0}
+            goals={data.goals}
+            macroInsights={data.macroInsights ?? []}
+          />
 
           <section>
             <h2 className="mb-3 font-semibold">Daily breakdown</h2>
