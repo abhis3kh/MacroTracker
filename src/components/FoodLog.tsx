@@ -1,0 +1,283 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import type { Food, LogEntry, MealType, MacroProgress } from "@/lib/types";
+import { MEALS } from "@/lib/types";
+import { calcFoodMacros, formatMacro } from "@/lib/macros";
+
+interface AddFoodModalProps {
+  open: boolean;
+  onClose: () => void;
+  foods: Food[];
+  meal: MealType;
+  date: string;
+  editEntry?: LogEntry | null;
+  onSaved: () => void;
+}
+
+export function AddFoodModal({
+  open,
+  onClose,
+  foods,
+  meal,
+  date,
+  editEntry,
+  onSaved,
+}: AddFoodModalProps) {
+  const [foodId, setFoodId] = useState("");
+  const [quantity, setQuantity] = useState("");
+  const [selectedMeal, setSelectedMeal] = useState<MealType>(meal);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  // Reset form whenever the modal opens so the meal matches the section tapped.
+  useEffect(() => {
+    if (!open) return;
+    setFoodId(editEntry?.foodId ?? "");
+    setQuantity(editEntry ? String(editEntry.quantity) : "");
+    setSelectedMeal(editEntry?.meal ?? meal);
+    setError("");
+    setLoading(false);
+  }, [open, meal, editEntry]);
+
+  if (!open) return null;
+
+  const selectedFood = foods.find((f) => f.id === foodId);
+  const preview =
+    selectedFood && quantity
+      ? calcFoodMacros(selectedFood, Number(quantity))
+      : null;
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setError("");
+    setLoading(true);
+
+    const qty = Number(quantity);
+    if (!foodId || !qty || qty <= 0) {
+      setError("Select a food and enter a valid quantity");
+      setLoading(false);
+      return;
+    }
+
+    const isEdit = Boolean(editEntry);
+    const res = await fetch("/api/logs", {
+      method: isEdit ? "PUT" : "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(
+        isEdit
+          ? { date, entryId: editEntry!.id, foodId, quantity: qty, meal: selectedMeal }
+          : { date, foodId, quantity: qty, meal: selectedMeal },
+      ),
+    });
+
+    setLoading(false);
+    if (!res.ok) {
+      const json = await res.json();
+      setError(json.error ?? "Failed to save");
+      return;
+    }
+
+    onSaved();
+    onClose();
+  }
+
+  const qtyLabel = selectedFood?.servingSize.unit === "g" ? "Grams" : "Quantity";
+
+  return (
+    <div className="fixed inset-0 z-[100] flex items-end justify-center bg-black/60 p-4 sm:items-center">
+      <div className="animate-fade-in w-full max-w-md rounded-2xl border border-border bg-card p-5 shadow-xl">
+        <div className="mb-4 flex items-center justify-between">
+          <h2 className="text-lg font-semibold">{editEntry ? "Edit entry" : "Add food"}</h2>
+          <button type="button" onClick={onClose} className="text-muted hover:text-foreground">
+            ✕
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+          <div>
+            <label className="mb-1.5 block text-sm text-muted">Meal</label>
+            <select
+              value={selectedMeal}
+              onChange={(e) => setSelectedMeal(e.target.value as MealType)}
+              className="w-full rounded-xl border border-border bg-background px-4 py-3 outline-none focus:border-accent"
+            >
+              {MEALS.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="mb-1.5 block text-sm text-muted">Food</label>
+            <select
+              value={foodId}
+              onChange={(e) => setFoodId(e.target.value)}
+              required
+              className="w-full rounded-xl border border-border bg-background px-4 py-3 outline-none focus:border-accent"
+            >
+              <option value="">Select food...</option>
+              {[...foods]
+                .sort((a, b) => a.name.localeCompare(b.name))
+                .map((f) => (
+                  <option key={f.id} value={f.id}>
+                    {f.name} ({f.servingSize.label})
+                  </option>
+                ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="mb-1.5 block text-sm text-muted">{qtyLabel}</label>
+            <input
+              type="number"
+              min="0.1"
+              step="0.1"
+              value={quantity}
+              onChange={(e) => setQuantity(e.target.value)}
+              required
+              placeholder={selectedFood?.servingSize.unit === "g" ? "e.g. 200" : "e.g. 2"}
+              className="w-full rounded-xl border border-border bg-background px-4 py-3 outline-none focus:border-accent"
+            />
+            {selectedFood && (
+              <p className="mt-1 text-xs text-muted">Per {selectedFood.servingSize.label}</p>
+            )}
+          </div>
+
+          {preview && (
+            <div className="rounded-xl bg-background p-3 text-sm text-muted">
+              Preview: {formatMacro(preview.protein)}g protein · {formatMacro(preview.calories)} kcal
+            </div>
+          )}
+
+          {error && <p className="text-sm text-danger">{error}</p>}
+
+          <button
+            type="submit"
+            disabled={loading}
+            className="rounded-xl bg-accent py-3.5 font-semibold text-on-accent disabled:opacity-50"
+          >
+            {loading ? "Saving..." : editEntry ? "Update" : "Add"}
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+interface MealSectionProps {
+  meal: MealType;
+  label: string;
+  entries: LogEntry[];
+  foods: Record<string, Food>;
+  onAdd: () => void;
+  onEdit: (entry: LogEntry) => void;
+  onDelete: (entryId: string) => void;
+}
+
+export function MealSection({
+  meal,
+  label,
+  entries,
+  foods,
+  onAdd,
+  onEdit,
+  onDelete,
+}: MealSectionProps) {
+  const mealEntries = entries.filter((e) => e.meal === meal);
+
+  return (
+    <section className="rounded-2xl border border-border bg-card">
+      <div className="flex items-center justify-between gap-3 border-b border-border px-3 py-2.5 sm:px-4">
+        <h3 className="font-semibold">{label}</h3>
+        <button
+          type="button"
+          onClick={onAdd}
+          className="min-h-11 min-w-[5.5rem] touch-manipulation rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-on-accent shadow-sm active:scale-[0.98] active:opacity-90"
+        >
+          + Add
+        </button>
+      </div>
+      {mealEntries.length === 0 ? (
+        <button
+          type="button"
+          onClick={onAdd}
+          className="flex w-full touch-manipulation flex-col items-center gap-1 px-4 py-8 text-center transition hover:bg-card-hover active:bg-card-hover"
+        >
+          <span className="text-sm text-muted">No items logged</span>
+          <span className="text-sm font-semibold text-accent">Tap to add food</span>
+        </button>
+      ) : (
+        <ul className="divide-y divide-border">
+          {mealEntries.map((entry) => {
+            const food = foods[entry.foodId];
+            if (!food) return null;
+            const macros = calcFoodMacros(food, entry.quantity);
+            const qtyLabel =
+              food.servingSize.unit === "g"
+                ? `${entry.quantity}g`
+                : `${entry.quantity}× ${food.servingSize.label}`;
+
+            return (
+              <li key={entry.id} className="flex items-center gap-3 px-4 py-3">
+                <div className="flex-1 min-w-0">
+                  <p className="truncate font-medium">{food.name}</p>
+                  <p className="text-xs text-muted">
+                    {qtyLabel} · {formatMacro(macros.protein)}g P · {formatMacro(macros.calories)} kcal
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onEdit(entry)}
+                  className="text-xs text-muted hover:text-accent"
+                >
+                  Edit
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onDelete(entry.id)}
+                  className="text-xs text-muted hover:text-danger"
+                >
+                  Delete
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+export function DaySummary({ progress }: { progress: MacroProgress }) {
+  return (
+    <div className="grid grid-cols-3 gap-3 sm:grid-cols-6">
+      {(["protein", "calories", "carb", "fat", "fiber", "water"] as const).map((key) => {
+        const remaining = progress.remaining[key];
+        const status = progress.status[key];
+        return (
+          <div
+            key={key}
+            className={`rounded-xl border p-3 text-center ${
+              status === "over"
+                ? "border-danger/40 bg-danger/10"
+                : status === "met"
+                  ? "border-success/40 bg-success/10"
+                  : "border-border bg-card"
+            }`}
+          >
+            <p className="text-xs capitalize text-muted">{key}</p>
+            <p className="text-lg font-bold">{formatMacro(progress[key])}</p>
+            <p className={`text-xs ${status === "over" ? "text-danger" : "text-accent"}`}>
+              {status === "over"
+                ? `${formatMacro(Math.abs(remaining))} over`
+                : `${formatMacro(remaining)} left`}
+            </p>
+          </div>
+        );
+      })}
+    </div>
+  );
+}

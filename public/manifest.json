@@ -1,0 +1,10 @@
+{
+  "name": "MacroTrack",
+  "short_name": "MacroTrack",
+  "description": "Track your daily macros and calories",
+  "start_url": "/today",
+  "display": "standalone",
+  "background_color": "#eef3f0",
+  "theme_color": "#0c7c6f",
+  "orientation": "portrait"
+}
